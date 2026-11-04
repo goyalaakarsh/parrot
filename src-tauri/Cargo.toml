@@ -1,6 +1,6 @@
 [package]
 name = "parrot"
-version = "0.4.1"
+version = "0.5.0"
 description = "Parrot - Clipboard You Love"
 authors = ["Parrot Contributors"]
 edition = "2021"
@@ -35,3 +35,6 @@ sha2 = "0.10"
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.58", features = ["Win32_UI_WindowsAndMessaging", "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_LibraryLoader", "Win32_System_DataExchange"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "0.3", features = ["NSWorkspace", "NSPasteboard"] }

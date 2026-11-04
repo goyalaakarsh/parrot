@@ -266,7 +266,18 @@ fn get_foreground_window_title() -> Option<String> {
     None
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "macos")]
+fn get_foreground_window_title() -> Option<String> {
+    use objc2_app_kit::NSWorkspace;
+
+    unsafe {
+        let workspace = NSWorkspace::sharedApplication();
+        let app = workspace.frontmostApplication()?;
+        app.localizedName().map(|s| s.to_string())
+    }
+}
+
+#[cfg(target_os = "linux")]
 fn get_foreground_window_title() -> Option<String> {
     None
 }

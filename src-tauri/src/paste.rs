@@ -89,13 +89,28 @@ pub fn restore_focus_and_paste(hwnd_val: isize) -> Result<(), String> {
     Ok(())
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "macos")]
 pub fn restore_focus_and_paste(_hwnd_val: isize) -> Result<(), String> {
     thread::sleep(Duration::from_millis(150));
 
     let mut enigo = Enigo::new(&Settings::default()).map_err(|e| e.to_string())?;
 
-    // Simulate Ctrl+V pasting
+    // macOS uses Cmd+V for pasting
+    enigo.key(Key::Meta, Direction::Press).ok();
+    enigo.key(Key::Unicode('v'), Direction::Press).ok();
+    enigo.key(Key::Unicode('v'), Direction::Release).ok();
+    enigo.key(Key::Meta, Direction::Release).ok();
+
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+pub fn restore_focus_and_paste(_hwnd_val: isize) -> Result<(), String> {
+    thread::sleep(Duration::from_millis(150));
+
+    let mut enigo = Enigo::new(&Settings::default()).map_err(|e| e.to_string())?;
+
+    // Linux uses Ctrl+V for pasting
     enigo.key(Key::Control, Direction::Press).ok();
     enigo.key(Key::Unicode('v'), Direction::Press).ok();
     enigo.key(Key::Unicode('v'), Direction::Release).ok();

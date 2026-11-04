@@ -1,0 +1,19 @@
+# Maintainer: Aakarsh Goyal <goyalaakarsh at gmail dot com>
+pkgname=parrot-bin
+pkgver=0.5.0
+pkgrel=1
+pkgdesc="Clipboard manager you love"
+arch=('x86_64')
+url="https://github.com/goyalaakarsh/parrot"
+license=('MIT')
+depends=('webkit2gtk-4.1' 'gtk3' 'libappindicator-gtk3' 'librsvg' 'libxdo' 'patchelf')
+provides=('parrot')
+conflicts=('parrot')
+source=("$url/releases/download/v$pkgver/Parrot_${pkgver}_amd64.deb")
+sha256sums=('SKIP')
+
+package() {
+    ar x "Parrot_${pkgver}_amd64.deb"
+    tar -xf data.tar.*
+    cp -r usr "$pkgdir"
+}
