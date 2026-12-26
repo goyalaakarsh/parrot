@@ -18,7 +18,7 @@ export default {
         danger: 'var(--color-danger)',
       },
       fontFamily: {
-        sans: ['Inter', 'sans-serif'],
+        sans: ['"Instrument Sans"', 'system-ui', 'sans-serif'],
       },
     },
   },

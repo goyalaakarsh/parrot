@@ -221,6 +221,7 @@ pub fn run() {
             commands::get_history,
             commands::delete_history_entry,
             commands::clear_history,
+            commands::toggle_pin_history,
             commands::promote_to_prompt,
             commands::paste_image,
             commands::copy_image,

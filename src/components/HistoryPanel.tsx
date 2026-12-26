@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Clipboard, CornerDownLeft, Save, Trash2, Clock, History, Expand, AlertCircle } from 'lucide-react';
+import { Clipboard, CornerDownLeft, Save, Trash2, Clock, History, Expand, AlertCircle, Pin, Eye, EyeOff, ShieldAlert } from 'lucide-react';
 import { invoke } from '@tauri-apps/api/core';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { HistoryEntry } from '../types';
@@ -12,9 +12,33 @@ interface HistoryPanelProps {
   onCopy: (entry: HistoryEntry) => void;
   onPaste: (entry: HistoryEntry) => void;
   onPromote: (entry: HistoryEntry) => void;
+  onTogglePin: (id: string) => void;
   onDelete: (id: string) => void;
   selectedIndex: number;
   onSelectPrompt: (index: number) => void;
+}
+
+const SECRET_PATTERNS: RegExp[] = [
+  /\bsk-[a-zA-Z0-9_-]{16,}\b/,
+  /\b(?:ghp|gho|ghu|ghs|ghr)_[a-zA-Z0-9]{20,}\b/,
+  /\bgithub_pat_[a-zA-Z0-9_]{20,}\b/,
+  /\bAKIA[0-9A-Z]{16}\b/,
+  /\bAIza[0-9A-Za-z_-]{35}\b/,
+  /\bxox[baprs]-[0-9a-zA-Z-]{10,}\b/,
+  /\bBearer\s+[a-zA-Z0-9._-]{20,}\b/i,
+  /\b(?:postgres|postgresql|mysql|mongodb(?:\+srv)?|redis):\/\/[^\s]+/i,
+  /-----BEGIN\s+[A-Z ]*PRIVATE KEY-----/,
+  /\beyJ[a-zA-Z0-9_-]{15,}\.eyJ[a-zA-Z0-9_-]{15,}\.[a-zA-Z0-9_-]{10,}\b/,
+];
+
+function isLikelySecret(text: string): boolean {
+  return SECRET_PATTERNS.some((re) => re.test(text));
+}
+
+function maskSecret(text: string): string {
+  const trimmed = text.trim();
+  if (trimmed.length <= 10) return '••••••••••';
+  return `${trimmed.slice(0, 4)}••••••••••••${trimmed.slice(-4)}`;
 }
 
 function formatRelativeTime(isoString: string): string {
@@ -41,6 +65,7 @@ export function HistoryPanel({
   onCopy,
   onPaste,
   onPromote,
+  onTogglePin,
   onDelete,
   selectedIndex,
   onSelectPrompt,
@@ -48,7 +73,17 @@ export function HistoryPanel({
   const [expandedImageId, setExpandedImageId] = useState<string | null>(null);
   const [imageUrls, setImageUrls] = useState<Map<string, string>>(new Map());
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [revealedIds, setRevealedIds] = useState<Set<string>>(new Set());
   const entryRefs = useRef<Map<number, HTMLDivElement>>(new Map());
+
+  const toggleReveal = (id: string) => {
+    setRevealedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   // Reset deleting state when selection changes
   useEffect(() => {
@@ -247,15 +282,36 @@ export function HistoryPanel({
                         <span className="text-[10px] text-muted">{entry.imageWidth} × {entry.imageHeight}</span>
                       )}
                     </div>
-                  ) : (
-                    <p className={`text-xs text-muted break-words whitespace-pre-line text-left ${
-                      isSelected ? 'line-clamp-5' : 'line-clamp-3'
-                    }`}>
-                      {entry.text.length > 150 ? `${entry.text.substring(0, 150)}…` : entry.text}
-                    </p>
-                  )}
+                  ) : (() => {
+                    const secret = isLikelySecret(entry.text);
+                    const revealed = revealedIds.has(entry.id);
+                    const displayText = secret && !revealed
+                      ? maskSecret(entry.text)
+                      : entry.text.length > 150
+                        ? `${entry.text.substring(0, 150)}…`
+                        : entry.text;
+                    return (
+                      <p className={`text-xs break-words whitespace-pre-line text-left ${
+                        secret && !revealed ? 'font-mono text-muted' : 'text-muted'
+                      } ${isSelected ? 'line-clamp-5' : 'line-clamp-3'}`}>
+                        {displayText}
+                      </p>
+                    );
+                  })()}
 
                   <div className="flex items-center gap-2 mt-2 text-[10px] text-muted">
+                    {entry.pinned && (
+                      <span className="flex items-center gap-0.5 px-1 py-0.5 rounded bg-accent-dim/30 border border-accent/30 text-accent font-medium">
+                        <Pin size={9} aria-hidden="true" />
+                        Pinned
+                      </span>
+                    )}
+                    {!isImage && isLikelySecret(entry.text) && (
+                      <span className="flex items-center gap-0.5 px-1 py-0.5 rounded bg-surface-hover border border-border text-primary font-medium">
+                        <ShieldAlert size={9} aria-hidden="true" />
+                        Secret
+                      </span>
+                    )}
                     {entry.sourceApp && (
                       <span className="flex items-center gap-1">
                         <span className="px-1 py-0.5 rounded bg-surface-hover border border-border">{entry.sourceApp}</span>
@@ -272,6 +328,24 @@ export function HistoryPanel({
                       ? 'h-6 opacity-100 mt-2.5 pt-0.5'
                       : 'h-0 opacity-0 group-hover:h-6 group-hover:opacity-100 group-hover:mt-2.5 group-hover:pt-0.5'
                   }`}>
+                    {!isImage && isLikelySecret(entry.text) && (
+                      <button
+                        onClick={(e) => { e.stopPropagation(); toggleReveal(entry.id); }}
+                        aria-label={revealedIds.has(entry.id) ? 'Hide secret' : 'Reveal secret'}
+                        className="p-1 rounded text-muted hover:text-accent hover:bg-surface-hover transition-all flex items-center gap-1"
+                      >
+                        {revealedIds.has(entry.id) ? <EyeOff size={13} aria-hidden="true" /> : <Eye size={13} aria-hidden="true" />}
+                      </button>
+                    )}
+                    <button
+                      onClick={(e) => { e.stopPropagation(); onTogglePin(entry.id); }}
+                      aria-label={entry.pinned ? 'Unpin' : 'Pin'}
+                      className={`p-1 rounded hover:bg-surface-hover transition-all flex items-center gap-1 ${
+                        entry.pinned ? 'text-accent' : 'text-muted hover:text-accent'
+                      }`}
+                    >
+                      <Pin size={13} aria-hidden="true" />
+                    </button>
                     <button
                       onClick={(e) => { e.stopPropagation(); onCopy(entry); }}
                       aria-label="Copy (Shift+Enter)"

@@ -17,6 +17,7 @@ export interface HistoryEntry {
   imagePath?: string;
   imageWidth?: number;
   imageHeight?: number;
+  pinned?: boolean;
 }
 
 export interface SavedLink {

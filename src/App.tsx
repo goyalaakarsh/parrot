@@ -83,7 +83,7 @@ export default function App() {
 
   // CRUD hooks
   const { prompts, loading, addPrompt, updatePrompt, deletePrompt, markPromptUsed, togglePin, refresh: refreshPrompts } = usePrompts(showToast);
-  const { historyEntries, loading: historyLoading, deleteHistoryEntry, promoteToPrompt, refresh: refreshHistory } = useHistory(showToast);
+  const { historyEntries, loading: historyLoading, deleteHistoryEntry, togglePinHistory, promoteToPrompt, refresh: refreshHistory } = useHistory(showToast);
   const { links, loading: linksLoading, addLink, updateLink, deleteLink, markLinkUsed, togglePin: toggleLinkPin, refresh: refreshLinks } = useLinks(showToast);
   const { identities, loading: identitiesLoading, addIdentity, updateIdentity, deleteIdentity, togglePin: toggleIdentityPin, refresh: refreshIdentities } = useIdentities(showToast);
 
@@ -990,6 +990,7 @@ export default function App() {
                 onCopy={handleCopyHistory}
                 onPaste={handlePasteHistory}
                 onPromote={handlePromoteHistory}
+                onTogglePin={togglePinHistory}
                 onDelete={handleDeleteHistory}
                 selectedIndex={selectedIndex}
                 onSelectPrompt={setSelectedIndex}

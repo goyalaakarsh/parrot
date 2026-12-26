@@ -2,6 +2,14 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face {
+  font-family: 'Instrument Sans';
+  src: url('./assets/InstrumentSans.ttf') format('truetype');
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --color-background: #111111;
   --color-surface: #1a1a1a;
@@ -31,7 +39,7 @@ html.light {
 html, body, #root {
   background-color: var(--color-background);
   color: var(--color-primary);
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-family: 'Instrument Sans', system-ui, -apple-system, sans-serif;
   margin: 0;
   padding: 0;
   height: 100%;

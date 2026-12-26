@@ -1,13 +1,11 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 import { HistoryEntry } from '../types';
-
-const POLL_INTERVAL = 1000;
 
 export function useHistory(showToast: (msg: string, type?: 'success' | 'error') => void) {
   const [historyEntries, setHistoryEntries] = useState<HistoryEntry[]>([]);
   const [loading, setLoading] = useState(true);
-  const pollRef = useRef<ReturnType<typeof setInterval>>();
 
   const fetchHistory = useCallback(async () => {
     try {
@@ -20,9 +18,14 @@ export function useHistory(showToast: (msg: string, type?: 'success' | 'error') 
 
   useEffect(() => {
     fetchHistory().finally(() => setLoading(false));
-    pollRef.current = setInterval(fetchHistory, POLL_INTERVAL);
+    let unlisten: (() => void) | undefined;
+    listen('history-updated', () => {
+      fetchHistory();
+    }).then((fn) => {
+      unlisten = fn;
+    });
     return () => {
-      if (pollRef.current) clearInterval(pollRef.current);
+      if (unlisten) unlisten();
     };
   }, [fetchHistory]);
 
@@ -36,6 +39,16 @@ export function useHistory(showToast: (msg: string, type?: 'success' | 'error') 
     }
   }, [historyEntries]);
 
+  const togglePinHistory = useCallback(async (id: string) => {
+    try {
+      await invoke<boolean>('toggle_pin_history', { entryId: id });
+      await fetchHistory();
+    } catch (err: any) {
+      console.error('Failed to toggle pin:', err);
+      showToast('Failed to update pin', 'error');
+    }
+  }, [fetchHistory, showToast]);
+
   const promoteToPrompt = useCallback(async (entryId: string) => {
     const updated = historyEntries.filter(e => e.id !== entryId);
     setHistoryEntries(updated);
@@ -47,10 +60,10 @@ export function useHistory(showToast: (msg: string, type?: 'success' | 'error') 
   }, [historyEntries]);
 
   const clearHistory = useCallback(async () => {
-    setHistoryEntries([]);
+    setHistoryEntries(prev => prev.filter(e => e.pinned));
     try {
       await invoke('clear_history');
-      showToast('History cleared', 'success');
+      showToast('Unpinned history cleared', 'success');
     } catch (err: any) {
       console.error('Failed to clear history:', err);
     }
@@ -60,6 +73,7 @@ export function useHistory(showToast: (msg: string, type?: 'success' | 'error') 
     historyEntries,
     loading,
     deleteHistoryEntry,
+    togglePinHistory,
     promoteToPrompt,
     clearHistory,
     refresh: fetchHistory,

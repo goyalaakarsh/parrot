@@ -159,7 +159,7 @@ fn handle_clipboard_change(
         let hash = hash_bytes(&img.bytes);
         let is_new = Some(&hash) != last_image_hash.as_ref();
         if is_new && !img.bytes.is_empty() {
-            *last_image_hash = Some(hash);
+            *last_image_hash = Some(hash.clone());
             *last_text = None;
             let source_app = get_foreground_window_title();
             let entry_id = uuid::Uuid::new_v4().to_string();
@@ -176,6 +176,8 @@ fn handle_clipboard_change(
                 image_path: img_path,
                 image_width: Some(img.width as u32),
                 image_height: Some(img.height as u32),
+                pinned: false,
+                content_hash: Some(hash),
             });
         }
     }
@@ -198,6 +200,8 @@ fn handle_clipboard_change(
                         image_path: None,
                         image_width: None,
                         image_height: None,
+                        pinned: false,
+                        content_hash: None,
                     });
                 }
             }
@@ -207,29 +211,78 @@ fn handle_clipboard_change(
     if let Some(entry) = &captured {
         if let Some(state) = app.try_state::<Mutex<HistoryState>>() {
             if let Ok(mut state) = state.lock() {
-                state.entries.insert(0, entry.clone());
+                // Deduplicate: if matching text or image hash already exists, bump it to top
+                let existing_idx = if entry.is_image() {
+                    entry.content_hash.as_deref().and_then(|h| {
+                        state.entries.iter().position(|e| e.content_hash.as_deref() == Some(h))
+                    })
+                } else {
+                    state.entries.iter().position(|e| !e.is_image() && e.text == entry.text)
+                };
+
+                if let Some(idx) = existing_idx {
+                    let mut existing = state.entries.remove(idx);
+                    existing.captured_at = entry.captured_at.clone();
+                    if entry.source_app.is_some() {
+                        existing.source_app = entry.source_app.clone();
+                    }
+                    // If it was a duplicate image, remove the newly saved duplicate PNG
+                    if let Some(new_img) = &entry.image_path {
+                        if existing.image_path.as_deref() != Some(new_img.as_str()) {
+                            crate::storage::delete_image_file(app, new_img);
+                        }
+                    }
+                    state.entries.insert(0, existing);
+                } else {
+                    state.entries.insert(0, entry.clone());
+                }
+
+                // Sort pinned entries first while keeping recency order within each group
+                state.entries.sort_by(|a, b| b.pinned.cmp(&a.pinned));
+
+                // Pin-safe eviction when exceeding MAX_ENTRIES
                 if state.entries.len() > MAX_ENTRIES {
-                    state.entries.truncate(MAX_ENTRIES);
+                    let mut removed = Vec::new();
+                    while state.entries.len() > MAX_ENTRIES {
+                        if let Some(pos) = state.entries.iter().rposition(|e| !e.pinned) {
+                            removed.push(state.entries.remove(pos));
+                        } else {
+                            break;
+                        }
+                    }
+                    for r in removed {
+                        if let Some(p) = &r.image_path {
+                            crate::storage::delete_image_file(app, p);
+                        }
+                    }
                 }
                 state.dirty = true;
             }
         }
         let _ = app.emit("history-updated", ());
+        let app_clone = app.clone();
+        thread::spawn(move || flush_history(&app_clone));
     }
 }
 
 pub fn flush_history(app: &AppHandle) {
-    if let Some(state) = app.try_state::<Mutex<HistoryState>>() {
+    let snapshot = if let Some(state) = app.try_state::<Mutex<HistoryState>>() {
         if let Ok(mut state) = state.lock() {
             if state.dirty {
-                println!("[parrot] HISTORY: flushing {} entries to disk", state.entries.len());
-                let _ = save_history(app, &state.entries);
                 state.dirty = false;
-                println!("[parrot] HISTORY: flush complete");
+                Some(state.entries.clone())
             } else {
-                println!("[parrot] HISTORY: flush skipped (not dirty, {} entries in memory)", state.entries.len());
+                None
             }
+        } else {
+            None
         }
+    } else {
+        None
+    };
+
+    if let Some(entries) = snapshot {
+        let _ = save_history(app, &entries);
     }
 }
 

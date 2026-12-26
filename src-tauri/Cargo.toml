@@ -38,3 +38,10 @@ windows = { version = "0.58", features = ["Win32_UI_WindowsAndMessaging", "Win32
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-app-kit = { version = "0.3", features = ["NSWorkspace", "NSPasteboard"] }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

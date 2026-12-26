@@ -153,12 +153,31 @@ pub fn delete_history_entry(app: AppHandle, entry_id: String) -> Result<(), Stri
 pub fn clear_history(app: AppHandle) -> Result<(), String> {
     if let Some(state) = app.try_state::<Mutex<HistoryState>>() {
         if let Ok(mut state) = state.lock() {
-            state.entries.clear();
+            state.entries.retain(|e| e.pinned);
             state.dirty = true;
         }
     }
     clipboard_monitor::flush_history(&app);
     Ok(())
+}
+
+#[tauri::command]
+pub fn toggle_pin_history(app: AppHandle, entry_id: String) -> Result<bool, String> {
+    let mut new_pinned = false;
+    if let Some(state) = app.try_state::<Mutex<HistoryState>>() {
+        if let Ok(mut state) = state.lock() {
+            if let Some(entry) = state.entries.iter_mut().find(|e| e.id == entry_id) {
+                entry.pinned = !entry.pinned;
+                new_pinned = entry.pinned;
+            } else {
+                return Err("History entry not found".to_string());
+            }
+            state.entries.sort_by(|a, b| b.pinned.cmp(&a.pinned).then_with(|| b.captured_at.cmp(&a.captured_at)));
+            state.dirty = true;
+        }
+    }
+    clipboard_monitor::flush_history(&app);
+    Ok(new_pinned)
 }
 
 #[tauri::command]
@@ -188,10 +207,11 @@ pub fn promote_to_prompt(app: AppHandle, entry_id: String) -> Result<(), String>
         }
     }
 
-    // Create prompt from entry
+    // Create prompt from entry (UTF-8 safe truncation)
     let first_line = entry.text.split('\n').next().unwrap_or("").trim();
-    let title = if first_line.len() > 40 {
-        format!("{}...", &first_line[..40])
+    let title = if first_line.chars().count() > 40 {
+        let short: String = first_line.chars().take(40).collect();
+        format!("{}...", short)
     } else {
         first_line.to_string()
     };
@@ -243,64 +263,72 @@ pub fn save_identities(app: AppHandle, identities: Vec<Identity>) -> Result<(), 
 // --- Image Commands ---
 
 #[tauri::command]
-pub fn paste_image(app: AppHandle, entry_id: String) -> Result<(), String> {
-    let entry = get_entry_by_id(&app, &entry_id)?;
-    let img_path = entry.image_path.as_deref()
-        .ok_or_else(|| "Entry has no image".to_string())?;
+pub async fn paste_image(app: AppHandle, entry_id: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let entry = get_entry_by_id(&app, &entry_id)?;
+        let img_path = entry.image_path.as_deref()
+            .ok_or_else(|| "Entry has no image".to_string())?;
 
-    let app_data_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
-    let full_path = app_data_dir.join(img_path);
+        let app_data_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+        let full_path = app_data_dir.join(img_path);
 
-    // Load PNG from disk
-    let img = image::open(&full_path).map_err(|e| e.to_string())?;
-    let rgba = img.to_rgba8();
-    let (width, height) = rgba.dimensions();
-    let bytes = rgba.into_raw();
+        // Load PNG from disk
+        let img = image::open(&full_path).map_err(|e| e.to_string())?;
+        let rgba = img.to_rgba8();
+        let (width, height) = rgba.dimensions();
+        let bytes = rgba.into_raw();
 
-    let hwnd = get_current_foreground_hwnd();
-    let last_hwnd = {
-        let last = LAST_FOREGROUND_HWND.lock().unwrap();
-        last.unwrap_or(hwnd)
-    };
+        let hwnd = get_current_foreground_hwnd();
+        let last_hwnd = {
+            let last = LAST_FOREGROUND_HWND.lock().unwrap();
+            last.unwrap_or(hwnd)
+        };
 
-    // Set image to clipboard
-    let mut clipboard = arboard::Clipboard::new().map_err(|e| e.to_string())?;
-    let image_data = arboard::ImageData {
-        width: width as usize,
-        height: height as usize,
-        bytes: std::borrow::Cow::Owned(bytes),
-    };
-    clipboard.set_image(image_data).map_err(|e| e.to_string())?;
+        // Set image to clipboard
+        let mut clipboard = arboard::Clipboard::new().map_err(|e| e.to_string())?;
+        let image_data = arboard::ImageData {
+            width: width as usize,
+            height: height as usize,
+            bytes: std::borrow::Cow::Owned(bytes),
+        };
+        clipboard.set_image(image_data).map_err(|e| e.to_string())?;
 
-    // Simulate Ctrl+V
-    crate::paste::restore_focus_and_paste(last_hwnd)?;
+        // Simulate Ctrl+V
+        crate::paste::restore_focus_and_paste(last_hwnd)?;
 
-    Ok(())
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-pub fn copy_image(app: AppHandle, entry_id: String) -> Result<(), String> {
-    let entry = get_entry_by_id(&app, &entry_id)?;
-    let img_path = entry.image_path.as_deref()
-        .ok_or_else(|| "Entry has no image".to_string())?;
+pub async fn copy_image(app: AppHandle, entry_id: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let entry = get_entry_by_id(&app, &entry_id)?;
+        let img_path = entry.image_path.as_deref()
+            .ok_or_else(|| "Entry has no image".to_string())?;
 
-    let app_data_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
-    let full_path = app_data_dir.join(img_path);
+        let app_data_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+        let full_path = app_data_dir.join(img_path);
 
-    let img = image::open(&full_path).map_err(|e| e.to_string())?;
-    let rgba = img.to_rgba8();
-    let (width, height) = rgba.dimensions();
-    let bytes = rgba.into_raw();
+        let img = image::open(&full_path).map_err(|e| e.to_string())?;
+        let rgba = img.to_rgba8();
+        let (width, height) = rgba.dimensions();
+        let bytes = rgba.into_raw();
 
-    let mut clipboard = arboard::Clipboard::new().map_err(|e| e.to_string())?;
-    let image_data = arboard::ImageData {
-        width: width as usize,
-        height: height as usize,
-        bytes: std::borrow::Cow::Owned(bytes),
-    };
-    clipboard.set_image(image_data).map_err(|e| e.to_string())?;
+        let mut clipboard = arboard::Clipboard::new().map_err(|e| e.to_string())?;
+        let image_data = arboard::ImageData {
+            width: width as usize,
+            height: height as usize,
+            bytes: std::borrow::Cow::Owned(bytes),
+        };
+        clipboard.set_image(image_data).map_err(|e| e.to_string())?;
 
-    Ok(())
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]

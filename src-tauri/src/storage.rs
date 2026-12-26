@@ -35,6 +35,10 @@ pub struct HistoryEntry {
     pub image_width: Option<u32>,
     #[serde(default)]
     pub image_height: Option<u32>,
+    #[serde(default)]
+    pub pinned: bool,
+    #[serde(default)]
+    pub content_hash: Option<String>,
 }
 
 impl HistoryEntry {
@@ -111,11 +115,20 @@ pub fn load_prompts(app: &tauri::AppHandle) -> Result<Vec<Prompt>, String> {
     Ok(prompts)
 }
 
+fn write_atomic(path: &PathBuf, content: &str) -> Result<(), String> {
+    let tmp = path.with_extension("json.tmp");
+    fs::write(&tmp, content).map_err(|e| e.to_string())?;
+    if let Err(e) = fs::rename(&tmp, path) {
+        let _ = fs::remove_file(path);
+        fs::rename(&tmp, path).map_err(|_| e.to_string())?;
+    }
+    Ok(())
+}
+
 pub fn save_prompts(app: &tauri::AppHandle, prompts: &Vec<Prompt>) -> Result<(), String> {
     let path = get_storage_path(app, "prompts.json")?;
     let content = serde_json::to_string_pretty(prompts).map_err(|e| e.to_string())?;
-    fs::write(&path, content).map_err(|e| e.to_string())?;
-    Ok(())
+    write_atomic(&path, &content)
 }
 
 pub fn load_settings(app: &tauri::AppHandle) -> Result<Settings, String> {
@@ -147,8 +160,7 @@ pub fn load_settings(app: &tauri::AppHandle) -> Result<Settings, String> {
 pub fn save_settings(app: &tauri::AppHandle, settings: &Settings) -> Result<(), String> {
     let path = get_storage_path(app, "config.json")?;
     let content = serde_json::to_string_pretty(settings).map_err(|e| e.to_string())?;
-    fs::write(&path, content).map_err(|e| e.to_string())?;
-    Ok(())
+    write_atomic(&path, &content)
 }
 
 pub fn load_history(app: &tauri::AppHandle) -> Result<Vec<HistoryEntry>, String> {
@@ -167,6 +179,9 @@ pub fn load_history(app: &tauri::AppHandle) -> Result<Vec<HistoryEntry>, String>
     let filtered: Vec<HistoryEntry> = entries
         .into_iter()
         .filter(|e| {
+            if e.pinned {
+                return true;
+            }
             if let Ok(ts) = chrono::DateTime::parse_from_rfc3339(&e.captured_at) {
                 let utc_ts = ts.with_timezone(&chrono::Utc);
                 if e.is_image() {
@@ -228,7 +243,7 @@ pub fn cleanup_orphaned_images(app: &tauri::AppHandle, keep_entries: &[HistoryEn
 pub fn save_history(app: &tauri::AppHandle, entries: &[HistoryEntry]) -> Result<(), String> {
     let path = get_storage_path(app, "history.json")?;
     let content = serde_json::to_string_pretty(entries).map_err(|e| e.to_string())?;
-    fs::write(&path, content).map_err(|e| e.to_string())?;
+    write_atomic(&path, &content)?;
     cleanup_orphaned_images(app, entries);
     Ok(())
 }
@@ -271,8 +286,7 @@ pub fn load_links(app: &tauri::AppHandle) -> Result<Vec<SavedLink>, String> {
 pub fn save_links(app: &tauri::AppHandle, links: &[SavedLink]) -> Result<(), String> {
     let path = get_storage_path(app, "links.json")?;
     let content = serde_json::to_string_pretty(links).map_err(|e| e.to_string())?;
-    fs::write(&path, content).map_err(|e| e.to_string())?;
-    Ok(())
+    write_atomic(&path, &content)
 }
 
 // --- Identities ---
@@ -317,8 +331,7 @@ pub fn load_identities(app: &tauri::AppHandle) -> Result<Vec<Identity>, String> 
 pub fn save_identities(app: &tauri::AppHandle, identities: &[Identity]) -> Result<(), String> {
     let path = get_storage_path(app, "identities.json")?;
     let content = serde_json::to_string_pretty(identities).map_err(|e| e.to_string())?;
-    fs::write(&path, content).map_err(|e| e.to_string())?;
-    Ok(())
+    write_atomic(&path, &content)
 }
 
 pub fn save_image_to_disk(app: &tauri::AppHandle, entry_id: &str, data: &[u8], width: u32, height: u32) -> Result<String, String> {
