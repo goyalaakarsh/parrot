@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Parrot | paste anything, instantly</title>
+    <title>Parrot | paste anything, instantly.</title>
     <link rel="icon" type="image/png" href="logo.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -24,7 +24,7 @@
         align-items: center;
         justify-content: center;
         height: 100dvh;
-        padding: 24px;
+        padding: 20px;
       }
       .bg-grid {
         position: fixed;
@@ -33,25 +33,25 @@
           linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px),
           linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px);
         background-size: 44px 44px;
-        mask-image: radial-gradient(circle at 50% 45%, black 10%, transparent 72%);
-        -webkit-mask-image: radial-gradient(circle at 50% 45%, black 10%, transparent 72%);
+        mask-image: radial-gradient(circle at 50% 42%, black 10%, transparent 74%);
+        -webkit-mask-image: radial-gradient(circle at 50% 42%, black 10%, transparent 74%);
         pointer-events: none;
       }
       .bg-glow {
         position: fixed;
-        top: 32%;
+        top: 28%;
         left: 50%;
-        width: 520px;
-        height: 520px;
+        width: 560px;
+        height: 560px;
         transform: translate(-50%, -50%);
         background: radial-gradient(circle, rgba(110,231,183,0.16) 0%, rgba(110,231,183,0.03) 42%, transparent 70%);
-        filter: blur(28px);
+        filter: blur(30px);
         pointer-events: none;
       }
       .card {
         position: relative;
         z-index: 1;
-        max-width: 500px;
+        max-width: 580px;
         width: 100%;
         text-align: center;
         display: flex;
@@ -59,22 +59,26 @@
         align-items: center;
       }
       .logo-shell {
-        width: 84px;
-        height: 84px;
-        border-radius: 24px;
-        padding: 8px;
+        width: 72px;
+        height: 72px;
+        border-radius: 20px;
+        padding: 7px;
         background: linear-gradient(160deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02));
-        border: 1px solid rgba(110,231,183,0.28);
+        border: 1px solid rgba(110,231,183,0.3);
         box-shadow:
-          0 20px 50px rgba(0,0,0,0.55),
+          0 16px 40px rgba(0,0,0,0.55),
           0 0 0 1px rgba(255,255,255,0.04) inset,
-          0 0 40px rgba(110,231,183,0.14);
-        margin-bottom: 22px;
+          0 0 36px rgba(110,231,183,0.15);
+        margin-bottom: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
       }
       .logo-shell img {
         width: 100%;
         height: 100%;
-        border-radius: 16px;
+        border-radius: 13px;
+        object-fit: contain;
         display: block;
       }
       .badge {
@@ -88,8 +92,7 @@
         border-radius: 999px;
         background: rgba(255,255,255,0.03);
         border: 1px solid rgba(255,255,255,0.08);
-        margin-bottom: 16px;
-        letter-spacing: 0.01em;
+        margin-bottom: 12px;
       }
       .badge-dot {
         width: 6px;
@@ -99,39 +102,40 @@
         box-shadow: 0 0 8px #6ee7b7;
       }
       h1 {
-        font-size: 36px;
+        font-size: 34px;
         font-weight: 700;
         letter-spacing: -0.035em;
-        line-height: 1.08;
-        margin-bottom: 10px;
+        line-height: 1.06;
+        margin-bottom: 6px;
       }
       .tagline {
-        font-size: 15px;
+        font-size: 14.5px;
         font-weight: 500;
         color: #6ee7b7;
         letter-spacing: -0.01em;
-        margin-bottom: 12px;
+        margin-bottom: 8px;
       }
       .desc {
-        font-size: 14px;
-        line-height: 1.62;
+        font-size: 13.5px;
+        line-height: 1.55;
         color: #8f968f;
-        max-width: 420px;
-        margin-bottom: 28px;
+        max-width: 440px;
+        margin-bottom: 22px;
       }
       .actions {
         display: flex;
         gap: 10px;
         justify-content: center;
         flex-wrap: wrap;
+        margin-bottom: 26px;
       }
       .btn {
         display: inline-flex;
         align-items: center;
         gap: 8px;
-        padding: 11px 22px;
+        padding: 10px 20px;
         border-radius: 10px;
-        font-size: 13.5px;
+        font-size: 13px;
         font-weight: 600;
         text-decoration: none;
         letter-spacing: -0.01em;
@@ -141,7 +145,7 @@
       .btn-primary {
         background: #6ee7b7;
         color: #0b0c0b;
-        box-shadow: 0 8px 24px rgba(110,231,183,0.28);
+        box-shadow: 0 8px 24px rgba(110,231,183,0.26);
       }
       .btn-primary:hover { opacity: 0.92; }
       .btn-secondary {
@@ -150,30 +154,49 @@
         border: 1px solid rgba(255,255,255,0.1);
       }
       .btn-secondary:hover { background: rgba(255,255,255,0.08); }
-      .pills {
-        display: flex;
-        gap: 7px;
-        margin-top: 28px;
-        flex-wrap: wrap;
-        justify-content: center;
+      .features {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        text-align: left;
       }
-      .pill {
-        font-size: 11px;
-        font-weight: 500;
-        padding: 5px 11px;
+      .feat {
+        padding: 11px 13px;
+        border-radius: 11px;
         background: rgba(255,255,255,0.025);
-        border: 1px solid rgba(255,255,255,0.07);
+        border: 1px solid rgba(255,255,255,0.065);
+      }
+      .feat-title {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 12.5px;
+        font-weight: 600;
+        color: #e4e8e4;
+        margin-bottom: 3px;
+      }
+      .feat-dot {
+        width: 5px;
+        height: 5px;
         border-radius: 999px;
-        color: #8f968f;
+        background: #6ee7b7;
+        flex-shrink: 0;
+      }
+      .feat-sub {
+        font-size: 11.5px;
+        line-height: 1.4;
+        color: #818881;
       }
       .footer {
         position: fixed;
-        bottom: 20px;
+        bottom: 16px;
         left: 0;
         right: 0;
         text-align: center;
-        font-size: 11.5px;
+        font-size: 11px;
         color: #5b625b;
+        padding: 0 16px;
       }
       .footer a {
         color: #9aa29a;
@@ -182,6 +205,14 @@
         padding-bottom: 1px;
       }
       .footer a:hover { color: #edf1ed; }
+      @media (max-width: 520px) {
+        .features { grid-template-columns: 1fr; gap: 6px; }
+        .feat { padding: 8px 11px; }
+        .logo-shell { width: 58px; height: 58px; border-radius: 16px; margin-bottom: 12px; }
+        h1 { font-size: 28px; }
+        .desc { margin-bottom: 16px; font-size: 12.5px; }
+        .actions { margin-bottom: 16px; }
+      }
     </style>
   </head>
   <body>
@@ -197,7 +228,7 @@
       </div>
       <h1>Parrot</h1>
       <p class="tagline">paste anything, instantly.</p>
-      <p class="desc">Keyboard-first power clipboard, AI prompt shelf, links, and identities. Store, search, and paste anywhere with a single shortcut.</p>
+      <p class="desc">Keyboard-first power clipboard, AI prompt shelf, links, and identities.</p>
       <div class="actions">
         <a class="btn btn-primary" href="https://github.com/goyalaakarsh/parrot/releases/latest">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
@@ -208,11 +239,23 @@
           View Source
         </a>
       </div>
-      <div class="pills">
-        <span class="pill">Prompt Shelf</span>
-        <span class="pill">Secret Masking</span>
-        <span class="pill">Pinned History</span>
-        <span class="pill">4.48 MB</span>
+      <div class="features">
+        <div class="feat">
+          <div class="feat-title"><span class="feat-dot"></span>Instant Auto-Paste</div>
+          <div class="feat-sub">Global shortcut pastes into active window.</div>
+        </div>
+        <div class="feat">
+          <div class="feat-title"><span class="feat-dot"></span>Prompt Variables</div>
+          <div class="feat-sub">Reusable templates with fill-in modals.</div>
+        </div>
+        <div class="feat">
+          <div class="feat-title"><span class="feat-dot"></span>Secret Masking</div>
+          <div class="feat-sub">Auto-hides API keys/tokens with 1-click reveal.</div>
+        </div>
+        <div class="feat">
+          <div class="feat-title"><span class="feat-dot"></span>Pinned & Deduplicated</div>
+          <div class="feat-sub">Atomic saves, image history & event sync.</div>
+        </div>
       </div>
     </main>
     <footer class="footer">
